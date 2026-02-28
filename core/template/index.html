@@ -1,0 +1,396 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — CCPCR OMS{% endblock %}
+{% block header_title %}Dashboard{% endblock %}
+
+{% block content %}
+<style>
+    .tab-bar {
+        display: flex;
+        gap: 4px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 4px;
+        margin-bottom: 24px;
+        width: fit-content;
+    }
+
+    .tab-btn {
+        border: none;
+        padding: 10px 24px;
+        border-radius: 9px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.85rem;
+        font-family: inherit;
+        background: transparent;
+        color: var(--text-muted);
+        transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+        background: var(--accent);
+        color: white;
+    }
+
+    .tab-btn:hover:not(.active) {
+        color: var(--text-primary);
+    }
+
+    .tab-section {
+        display: none;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .tab-section.active {
+        display: block;
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+
+<!-- Global Stats -->
+<!-- <div style="display: flex; gap: 20px; margin-bottom: 24px;">
+    <div class="stat-card blue" style="flex: 1;">
+        <div class="stat-label">Total Letters</div>
+        <div class="stat-value">{{ total_letters }}</div>
+    </div>
+    <div class="stat-card red" style="flex: 1;">
+        <div class="stat-label">Total Complaints</div>
+        <div class="stat-value">{{ total_complaints }}</div>
+    </div>
+    <div class="stat-card amber" style="flex: 1;">
+        <div class="stat-label">Pending Replies</div>
+        <div class="stat-value">{{ pending_replies }}</div>
+    </div>
+    <div class="stat-card green" style="flex: 1;">
+        <div class="stat-label">Active Cases</div>
+        <div class="stat-value">{{ active_cases }}</div>
+    </div>
+</div> -->
+
+<!-- Section Toggle -->
+<div class="tab-bar">
+    <button class="tab-btn active" onclick="switchDashboardTab('letters')"><i class="fas fa-envelope-open-text"></i>
+        Letters</button>
+    <button class="tab-btn" onclick="switchDashboardTab('complaints')"><i class="fas fa-exclamation-circle"></i>
+        Complaints</button>
+    <button class="tab-btn" onclick="switchDashboardTab('replies')"><i class="fas fa-reply"></i> Replies</button>
+</div>
+
+<!-- Dynamic KPIs -->
+<div class="stats-grid" style="margin-bottom: 24px;">
+    <div class="stat-card blue">
+        <div class="stat-label" id="kpi-label-1">Total Processed</div>
+        <div class="stat-value" id="kpi-val-1">--</div>
+    </div>
+    <div class="stat-card amber">
+        <div class="stat-label" id="kpi-label-2">Pending Action</div>
+        <div class="stat-value" id="kpi-val-2">--</div>
+    </div>
+    <div class="stat-card green">
+        <div class="stat-label" id="kpi-label-3">Resolved</div>
+        <div class="stat-value" id="kpi-val-3">--</div>
+    </div>
+    <div class="stat-card red">
+        <div class="stat-label" id="kpi-label-4">Urgent Attention</div>
+        <div class="stat-value" id="kpi-val-4">--</div>
+    </div>
+</div>
+
+<!-- Dynamic Charts -->
+<div class="grid-2" style="margin-bottom: 24px;">
+    <div class="card">
+        <h3 class="card-title"><i class="fas fa-chart-bar" style="color: var(--accent);"></i> Historical Volume (6
+            Months)</h3>
+        <div style="height: 300px;"><canvas id="volumeChart"></canvas></div>
+    </div>
+    <div class="card">
+        <h3 class="card-title"><i class="fas fa-chart-pie" style="color: var(--purple);"></i> Status Breakdown</h3>
+        <div style="height: 300px;"><canvas id="statusChart"></canvas></div>
+    </div>
+</div>
+
+<!-- Tab Sections for Tables -->
+<div id="section-letters" class="tab-section active">
+    <!-- Recent Letters -->
+    <div class="card">
+        <h3 class="card-title"> Recent Letters</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ref</th>
+                        <th>Sender</th>
+                        <th>Filed Against</th>
+                        <th>Subject</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for letter in recent_letters %}
+                    <tr>
+                        <td style="font-weight:600; color: var(--accent);">{{ letter.master.ref_no }}</td>
+                        <td>{{ letter.master.sender_name }}</td>
+                        <td>{{ letter.master.filed_against|default:"-" }}</td>
+                        <td>{{ letter.master.subject|truncatewords:5 }}</td>
+                        <td>
+                            <div class="badge badge-{{ letter.master.status|lower }}">{{ letter.master.status }}</div>
+                        </td>
+                        <td style="display: flex; gap: 6px;">
+                            <a href="{% url 'record_detail' letter.master.pk %}" class="btn"
+                                style="padding: 6px 12px; font-size: 0.75rem; background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3);"><i
+                                    class="fas fa-eye"></i> View</a>
+                            <a href="{% url 'forward_record' letter.master.pk %}" class="btn"
+                                style="padding: 6px 12px; font-size: 0.75rem; background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3);"><i
+                                    class="fas fa-share"></i> Forward</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state">
+                                <p>No letters yet</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="section-complaints" class="tab-section">
+    <!-- Recent Complaints -->
+    <div class="card">
+        <h3 class="card-title"> Recent Complaints</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ref</th>
+                        <th>Citizen</th>
+                        <th>Filed Against</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in recent_complaints %}
+                    <tr>
+                        <td style="font-weight:600; color: var(--danger);">{{ c.master.ref_no }}</td>
+                        <td>{{ c.master.sender_name }}</td>
+                        <td>{{ c.master.filed_against|default:"-" }}</td>
+                        <td>{{ c.category }}</td>
+                        <td>
+                            <div class="badge badge-{{ c.master.status|lower }}">{{ c.master.status }}</div>
+                        </td>
+                        <td style="display: flex; gap: 6px;">
+                            <a href="{% url 'record_detail' c.master.pk %}" class="btn"
+                                style="padding: 6px 12px; font-size: 0.75rem; background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3);"><i
+                                    class="fas fa-eye"></i> View</a>
+                            <a href="{% url 'forward_record' c.master.pk %}" class="btn"
+                                style="padding: 6px 12px; font-size: 0.75rem; background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3);"><i
+                                    class="fas fa-share"></i> Forward</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">
+                            <div class="empty-state">
+                                <p>No complaints yet</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="section-replies" class="tab-section">
+    <!-- Recent Replies -->
+    <div class="card">
+        <h3 class="card-title"> Recent Department Replies</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Record Reference</th>
+                        <th>Department</th>
+                        <th>Replied By</th>
+                        <th>Content</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in recent_replies %}
+                    <tr>
+                        <td style="font-weight:600; color: var(--accent);">{{ r.master.ref_no }}</td>
+                        <td>{{ r.replied_by.department.name|default:"-" }}</td>
+                        <td>{{ r.replied_by.user.get_full_name }}</td>
+                        <td>{{ r.content|truncatewords:10 }}</td>
+                        <td style="font-size: 0.8rem; color: var(--text-muted);">{{ r.created_at|timesince }} ago</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">
+                            <div class="empty-state">
+                                <p>No recent replies.</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Deadlines -->
+{% if deadlines %}
+<div class="card" style="margin-bottom: 24px;">
+    <h3 class="card-title"><i class="fas fa-clock" style="color: var(--warning);"></i> Upcoming Deadlines</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Reference</th>
+                    <th>Deadline</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in deadlines %}
+                <tr>
+                    <td style="font-weight:600;">{{ d.master.ref_no }}</td>
+                    <td style="color: var(--warning); font-weight: 600;">{{ d.due_date }}</td>
+                    <td>{{ d.get_deadline_type_display }}</td>
+                    <td>{{ d.description|truncatewords:8 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const dashboardDataRaw = '{{ dashboard_data_json|escapejs }}';
+        const dashData = JSON.parse(dashboardDataRaw);
+
+        let volumeChart = null;
+        let statusChart = null;
+
+        function renderCharts(typeData, typeLabel) {
+            // Volume Chart
+            const volCtx = document.getElementById('volumeChart').getContext('2d');
+            if (volumeChart) volumeChart.destroy();
+
+            const colorVol = typeLabel === 'Complaints' ? 'rgba(239,68,68,0.7)' : (typeLabel === 'Replies' ? 'rgba(16,185,129,0.7)' : 'rgba(59,130,246,0.7)');
+
+            volumeChart = new Chart(volCtx, {
+                type: 'bar',
+                data: {
+                    labels: dashData.months,
+                    datasets: [{
+                        label: typeLabel,
+                        data: typeData.chartVol,
+                        backgroundColor: colorVol,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#94a3b8' } } },
+                    scales: {
+                        x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(100,116,139,0.1)' } },
+                        y: { ticks: { color: '#64748b' }, grid: { color: 'rgba(100,116,139,0.1)' }, beginAtZero: true }
+                    }
+                }
+            });
+
+            // Status Chart
+            const statCtx = document.getElementById('statusChart').getContext('2d');
+            if (statusChart) statusChart.destroy();
+
+            let statusLabels = ['Resolved', 'In Progress', 'Pending'];
+            if (typeLabel === 'Replies') {
+                statusLabels = ['Forwarded Replies', 'Direct Replies', 'Other'];
+            }
+
+            statusChart = new Chart(statCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: statusLabels,
+                    datasets: [{
+                        data: typeData.chartDist,
+                        backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } }
+                }
+            });
+        }
+
+        window.switchDashboardTab = function (type) {
+            // Toggle Buttons
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`button[onclick*="'${type}'"]`).classList.add('active');
+
+            // Toggle Sections
+            document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(`section-${type}`).classList.add('active');
+
+            // Update Dynamic KPIs
+            const data = dashData[type];
+            data.kpis.forEach((val, i) => {
+                document.getElementById('kpi-val-' + (i + 1)).innerText = val;
+            });
+
+            // Adjust KPI Labels Contextually
+            if (type === 'replies') {
+                document.getElementById('kpi-label-1').innerText = 'Total Replies';
+                document.getElementById('kpi-label-2').innerText = 'Replies Today';
+                document.getElementById('kpi-label-3').innerText = 'Replies (7 Days)';
+                document.getElementById('kpi-label-4').innerText = 'Active Officers';
+            } else {
+                document.getElementById('kpi-label-1').innerText = 'Total Processed';
+                document.getElementById('kpi-label-2').innerText = 'Pending Action';
+                document.getElementById('kpi-label-3').innerText = 'Resolved';
+                document.getElementById('kpi-label-4').innerText = 'Urgent Attention';
+            }
+
+            // Update Charts
+            let labelType = type.charAt(0).toUpperCase() + type.slice(1);
+            renderCharts(data, labelType);
+        };
+
+        // Initialize with letters tab
+        switchDashboardTab('letters');
+    });
+</script>
+{% endblock %}
